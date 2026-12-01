@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useTransition, useState } from "react";
-import { saveAccount, saveCompany, savePipeline, syncSpendNow, type ActionResult } from "@/lib/actions";
+import { saveAccount, saveCompany, savePipeline, addAdSpend, deleteAdSpend, type ActionResult } from "@/lib/actions";
 import type { Settings, StageConfig } from "@/lib/types";
 
 const Msg = ({ s }: { s: ActionResult | null }) => (s?.error ? <p className="err">{s.error}</p> : s?.message ? <p className="ok">{s.message}</p> : null);
@@ -62,15 +62,29 @@ export function AccountForm({ email, name, phone }: { email: string; name: strin
   );
 }
 
-export function SyncSpendButton({ disabled }: { disabled: boolean }) {
-  const [pending, start] = useTransition();
-  const [res, setRes] = useState<ActionResult | null>(null);
+export function AdSpendForm({ campaigns }: { campaigns: string[] }) {
+  const [state, action, pending] = useActionState(addAdSpend, null);
+  const today = new Date().toISOString().slice(0, 10);
   return (
-    <div>
-      <button className="btn" disabled={disabled || pending} onClick={() => start(async () => setRes(await syncSpendNow()))}>
-        {pending ? "Syncing…" : "Sync last 30 days of ad spend"}
-      </button>
-      <Msg s={res} />
-    </div>
+    <form className="form" action={action} style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+        <label><div className="fl">From</div><input type="date" name="from" defaultValue={today} required /></label>
+        <label><div className="fl">To</div><input type="date" name="to" defaultValue={today} required /></label>
+        <label><div className="fl">Amount spent (£)</div><input type="number" name="amount" step="0.01" min="0.01" required placeholder="250.00" /></label>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
+        <label><div className="fl">Campaign</div><input type="text" name="campaign" list="spend-campaigns" required placeholder="Roofing" /></label>
+        <label><div className="fl">Ad set (optional)</div><input type="text" name="adset" placeholder="Bristol" /></label>
+        <label><div className="fl">Ad (optional)</div><input type="text" name="ad" placeholder="Ad 1" /></label>
+      </div>
+      <datalist id="spend-campaigns">{campaigns.map((c) => <option key={c} value={c} />)}</datalist>
+      <div><button className="btn w" disabled={pending}>{pending ? "Saving…" : "Add ad spend"}</button></div>
+      <Msg s={state} />
+    </form>
   );
+}
+
+export function DeleteSpendButton({ adKey, from, to }: { adKey: string; from: string; to: string }) {
+  const [pending, start] = useTransition();
+  return <button className="btn sm danger" disabled={pending} onClick={() => start(async () => { await deleteAdSpend(adKey, from, to); })}>{pending ? "…" : "Delete"}</button>;
 }

@@ -1,20 +1,20 @@
 # Trade Dialer
 
-A CRM for trades businesses that brings in leads from Meta lead ads and calls to a Twilio number, moves them through a sales pipeline, lets you call and text them from the browser, records every conversation, and shows the sales dashboard GoHighLevel doesn't have.
+A CRM for trades businesses that brings in leads from Meta lead ads (through Make or Zapier) and calls to a Twilio number, moves them through a sales pipeline, lets you call and text them from the browser, records every conversation, and shows the sales dashboard GoHighLevel doesn't have.
 
 | Page | What it does |
 | --- | --- |
 | Dashboard | Ad spend, cash, ROAS, the lead → pickup → booking → show → close funnel, response speed, dial attempts, booking follow-ups, appointment outcomes, cancellation recovery and closing, filtered by date range (start and end time), campaign, ad set and ad |
 | Leads | Lead list with tabs, filters, search, sorting and bulk stage moves; full lead profile with calls, recordings, SMS, notes, appointments, deal and activity history; CSV import and manual entry |
 | Pipeline | Drag-and-drop board and list view across New Leads, Follow-Up, Booked, Showed, Won, Lost and Unqualified, with job values |
-| Integrations | Meta Ads, Twilio and the incoming webhook: URLs to paste, connection status, last sync and errors |
+| Integrations | The lead webhook, Twilio, and manual ad spend entry |
 | Settings | Company details, pickup and recovery rules, pipeline stage names and colours, your account, and the team |
 
-**Stack:** Next.js 15 (App Router) for the pages and API, Supabase for the database and logins, Twilio Voice and Messaging, and the Meta Graph API.
+**Stack:** Next.js 15 (App Router) for the pages and API, Supabase for the database and logins, and Twilio Voice and Messaging. Leads from Meta arrive through a webhook.
 
 ## Set it up
 
-You'll need accounts with Supabase, Twilio, Meta for Developers, and a host for the app (Netlify or Vercel both work). Plan on about an hour.
+You'll need accounts with Supabase, Twilio, Make or Zapier, and a host for the app (Netlify or Vercel both work). Plan on about an hour.
 
 ### 1. Supabase
 
@@ -37,18 +37,23 @@ Import this repository into Netlify or Vercel and add the environment variables 
 
 Every call is recorded. Under UK law you need to tell people, for example in your privacy notice and with a short message at the start of calls.
 
-### 4. Meta lead ads and ad spend
+### 4. Leads from Meta lead ads (and anywhere else)
 
-1. At developers.facebook.com, create a **Business** app and add the **Webhooks** product.
-2. Subscribe the **Page** object to the `leadgen` field with the callback URL `https://YOUR-APP/api/webhooks/meta` and a verify token you choose (`META_VERIFY_TOKEN`). The app secret goes into `META_APP_SECRET`.
-3. In Business Settings, create a **system user** with access to your Page and ad account. Generate a token with `leads_retrieval`, `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement` and `ads_read`, and put it in `META_ACCESS_TOKEN`.
-4. Subscribe your Page to the app (Graph API: `POST /{page-id}/subscribed_apps?subscribed_fields=leadgen`). Then check it with Meta's Lead Ads Testing Tool.
-5. Set `META_AD_ACCOUNT_ID` (looks like `act_1234567890`). On the Integrations page, press **Sync** to pull the last 30 days of spend.
-6. Keep spend up to date by calling `GET https://YOUR-APP/api/cron/meta-spend` every hour with the header `Authorization: Bearer CRON_SECRET`, for example from cron-job.org or your host's scheduler.
+Leads come in through one webhook: `POST https://YOUR-APP/api/webhooks/leads`. Authenticate with the header `x-webhook-secret: INBOUND_WEBHOOK_SECRET`, or add `?secret=INBOUND_WEBHOOK_SECRET` to the URL if your tool can't set headers.
 
-### 5. Other lead sources (optional)
+For Facebook and Instagram lead forms, use Make (or Zapier):
 
-Send JSON to `POST /api/webhooks/leads` with the header `x-webhook-secret: INBOUND_WEBHOOK_SECRET`. The Integrations page shows an example body.
+1. Create a scenario with **Facebook Lead Ads → Watch New Leads**, and connect your Facebook account and Page.
+2. Add **HTTP → Make a request**: URL as above, method POST, body type Raw, content type JSON.
+3. Map the lead into the body, for example:
+   `{"source":"meta","lead_id":"{{id}}","created_time":"{{created_time}}","name":"{{full_name}}","phone":"{{phone_number}}","email":"{{email}}","postcode":"{{post_code}}","campaign":"{{campaign_name}}","adset":"{{adset_name}}","ad":"{{ad_name}}","answers":{"Question":"{{answer}}"}}`
+   Meta's own `field_data` list is accepted too. `lead_id` stops the same lead being added twice.
+
+Any other source (a website form, Zapier) can post the same JSON. Without `"source": "meta"` the lead is shown as coming from a webhook.
+
+### 5. Ad spend
+
+Enter ad spend on the Integrations page: a date range, the campaign (plus ad set and ad if you want that detail) and the amount. The total is spread evenly over the days. Use the same names as your leads so the dashboard filters line up.
 
 ## How the dashboard counts things
 

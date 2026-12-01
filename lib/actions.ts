@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireUser, supabaseAdmin } from "./supabase/server";
 import { advanceStage, changeStage } from "./data";
-import { syncAdSpend } from "./spend";
 import { toE164 } from "./phone";
 import { STAGES, type Stage } from "./types";
 import { twilioClient } from "./twilio";
@@ -306,11 +305,48 @@ export async function saveAccount(_: ActionResult | null, fd: FormData): Promise
   return { ok: true, message: password ? "Saved, and password changed" : "Saved" };
 }
 
-export async function syncSpendNow(): Promise<ActionResult> {
+const AdSpend = z.object({
+  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a start date"),
+  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick an end date"),
+  campaign: z.string().trim().min(1, "Enter the campaign name"),
+  adset: z.string().trim().optional(),
+  ad: z.string().trim().optional(),
+  amount: z.coerce.number().positive("Enter the amount spent"),
+});
+
+/** Record ad spend by hand. The amount is spread evenly across the days from start to end. */
+export async function addAdSpend(_: ActionResult | null, fd: FormData): Promise<ActionResult> {
   await requireUser();
-  const r = await syncAdSpend(supabaseAdmin(), 30);
+  const p = AdSpend.safeParse(Object.fromEntries(fd));
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message };
+  const { from, to, campaign, amount } = p.data;
+  const adset = p.data.adset || null, ad = p.data.ad || null;
+  const start = Date.parse(from + "T00:00:00Z"), end = Date.parse(to + "T00:00:00Z");
+  if (end < start) return { ok: false, error: "The end date is before the start date" };
+  const days = Math.round((end - start) / 864e5) + 1;
+  if (days > 366) return { ok: false, error: "Enter at most a year at a time" };
+  const key = ["manual", campaign, adset ?? "", ad ?? ""].join("|").toLowerCase();
+  const perDay = Math.round((amount / days) * 100) / 100;
+  const rows = Array.from({ length: days }, (_, i) => ({
+    date: new Date(start + i * 864e5).toISOString().slice(0, 10),
+    campaign_id: null, campaign_name: campaign, adset_id: null, adset_name: adset, ad_id: key, ad_name: ad,
+    // put any rounding difference on the last day so the total matches exactly
+    spend: i === days - 1 ? Math.round((amount - perDay * (days - 1)) * 100) / 100 : perDay,
+  }));
+  const { error } = await supabaseAdmin().from("ad_spend").upsert(rows, { onConflict: "date,ad_id" });
+  if (error) return { ok: false, error: error.message };
   revalidatePath("/integrations");
-  return r.ok ? { ok: true, message: `Synced ${r.rows} rows of ad spend` } : { ok: false, error: r.error };
+  revalidatePath("/dashboard");
+  return { ok: true, message: `Saved £${amount.toFixed(2)} for ${campaign}${days > 1 ? ` across ${days} days` : ""}` };
+}
+
+export async function deleteAdSpend(adKey: string, from: string, to: string): Promise<ActionResult> {
+  await requireUser();
+  const { error } = await supabaseAdmin().from("ad_spend").delete().eq("ad_id", adKey).gte("date", from).lte("date", to);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/integrations");
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Deleted" };
 }
 
 export async function signOut() {
