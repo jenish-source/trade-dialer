@@ -62,20 +62,22 @@ export function AccountForm({ email, name, phone }: { email: string; name: strin
   );
 }
 
-export function AdSpendForm({ campaigns }: { campaigns: string[] }) {
+type SpendDefaults = { from?: string; to?: string; campaign?: string; adset?: string; ad?: string };
+
+export function AdSpendForm({ campaigns, defaults = {} }: { campaigns: string[]; defaults?: SpendDefaults }) {
   const [state, action, pending] = useActionState(addAdSpend, null);
   const today = new Date().toISOString().slice(0, 10);
   return (
     <form className="form" action={action} style={{ display: "grid", gap: 10 }}>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
-        <label><div className="fl">From</div><input type="date" name="from" defaultValue={today} required /></label>
-        <label><div className="fl">To</div><input type="date" name="to" defaultValue={today} required /></label>
+        <label><div className="fl">From</div><input type="date" name="from" defaultValue={defaults.from ?? today} required /></label>
+        <label><div className="fl">To</div><input type="date" name="to" defaultValue={defaults.to ?? today} required /></label>
         <label><div className="fl">Amount spent (£)</div><input type="number" name="amount" step="0.01" min="0.01" required placeholder="250.00" /></label>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>
-        <label><div className="fl">Campaign</div><input type="text" name="campaign" list="spend-campaigns" required placeholder="Roofing" /></label>
-        <label><div className="fl">Ad set (optional)</div><input type="text" name="adset" placeholder="Bristol" /></label>
-        <label><div className="fl">Ad (optional)</div><input type="text" name="ad" placeholder="Ad 1" /></label>
+        <label><div className="fl">Campaign</div><input type="text" name="campaign" list="spend-campaigns" required placeholder="Roofing" defaultValue={defaults.campaign} /></label>
+        <label><div className="fl">Ad set (optional)</div><input type="text" name="adset" placeholder="Bristol" defaultValue={defaults.adset} /></label>
+        <label><div className="fl">Ad (optional)</div><input type="text" name="ad" placeholder="Ad 1" defaultValue={defaults.ad} /></label>
       </div>
       <datalist id="spend-campaigns">{campaigns.map((c) => <option key={c} value={c} />)}</datalist>
       <div><button className="btn w" disabled={pending}>{pending ? "Saving…" : "Add ad spend"}</button></div>

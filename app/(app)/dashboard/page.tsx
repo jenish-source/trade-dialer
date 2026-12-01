@@ -1,10 +1,12 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase/server";
 import { getSettings } from "@/lib/data";
 import { byLeadIds, fetchAll } from "@/lib/chunk";
 import { computeMetrics, type Quartiles, type StageChange } from "@/lib/metrics";
-import { fDays, fMinutes, gbp, pct } from "@/lib/format";
+import { fDate, fDays, fMinutes, gbp, pct } from "@/lib/format";
 import { DashboardFilters } from "@/components/DashboardFilters";
+import { AdSpendForm, DeleteSpendButton } from "@/components/SettingsForms";
 import type { Appointment, Call, Deal, Lead } from "@/lib/types";
 
 type SP = Promise<Record<string, string | undefined>>;
@@ -30,6 +32,14 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   const from = sp.from && !Number.isNaN(Date.parse(sp.from)) ? Date.parse(sp.from) : now - 30 * DAY;
   const { campaign = "", adset = "", ad = "" } = sp;
   const direct = campaign === "__direct";
+  const editSpend = sp.spend === "1";
+  const hrefWith = (patch: Record<string, string | null>) => {
+    const q = new URLSearchParams(Object.entries(sp).filter((e): e is [string, string] => !!e[1]));
+    for (const [k, v] of Object.entries(patch)) v ? q.set(k, v) : q.delete(k);
+    const s = q.toString();
+    return `/dashboard${s ? `?${s}` : ""}`;
+  };
+  const day = (t: number) => new Date(t).toISOString().slice(0, 10);
 
   const sb = await supabaseServer();
   const settings = await getSettings(sb);
@@ -46,7 +56,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   });
   const ids = leads.map((l) => l.id);
 
-  const [calls, appointments, deals, stageChanges, spendRows, optSpend, optLeads] = await Promise.all([
+  const [calls, appointments, deals, stageChanges, spendRows, optSpend, optLeads, manual] = await Promise.all([
     byLeadIds<Call>(sb, "calls", "lead_id,direction,answered,duration_sec,started_at", ids),
     byLeadIds<Appointment>(sb, "appointments", "lead_id,booked_at,scheduled_for,status,cancelled_at", ids),
     byLeadIds<Deal>(sb, "deals", "lead_id,status,amount_collected,closed_at", ids),
@@ -64,6 +74,11 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
     })(),
     sb.from("ad_spend").select("campaign_name,adset_name,ad_name").gte("date", new Date(now - 400 * DAY).toISOString().slice(0, 10)).limit(20000),
     sb.from("leads").select("campaign_name,adset_name,ad_name").not("campaign_name", "is", null).limit(20000),
+    // Typed-in spend that overlaps the chosen dates, shown when the Ad spend editor is open
+    editSpend
+      ? sb.from("ad_spend").select("date,ad_id,campaign_name,adset_name,ad_name,spend").like("ad_id", "manual|%")
+        .gte("date", day(from)).lte("date", day(to)).order("date").limit(20000)
+      : Promise.resolve({ data: [] as { date: string; ad_id: string; campaign_name: string | null; adset_name: string | null; ad_name: string | null; spend: number }[] }),
   ]);
 
   // Count only the part of each day's spend that falls inside the chosen window
@@ -78,6 +93,22 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
     const o = { campaign: r.campaign_name ?? "", adset: r.adset_name ?? "", ad: r.ad_name ?? "" };
     optionMap.set(`${o.campaign}|${o.adset}|${o.ad}`, o);
   }
+
+  // Group spend rows back into the entries that were typed in
+  const entries = new Map<string, { key: string; label: string; from: string; to: string; total: number }>();
+  // Load every day of those entries, so each one shows (and deletes) its full date range
+  const keys = [...new Set((manual.data ?? []).map((r) => r.ad_id))];
+  const full = keys.length
+    ? (await sb.from("ad_spend").select("date,ad_id,campaign_name,adset_name,ad_name,spend").in("ad_id", keys).order("date").limit(20000)).data ?? []
+    : [];
+  for (const r of full) {
+    const e = entries.get(r.ad_id) ?? { key: r.ad_id, label: [r.campaign_name, r.adset_name, r.ad_name].filter(Boolean).join(" · "), from: r.date, to: r.date, total: 0 };
+    if (r.date < e.from) e.from = r.date;
+    if (r.date > e.to) e.to = r.date;
+    e.total += Number(r.spend);
+    entries.set(r.ad_id, e);
+  }
+  const campaignNames = [...new Set([...optionMap.values()].map((o) => o.campaign).filter(Boolean))].sort();
 
   const m = computeMetrics({
     leads, calls, appointments, deals, stageChanges, adSpend, now,
@@ -95,11 +126,31 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
 
       <section className="card"><h2>Performance overview</h2>
         <div className="kpis">
-          <Stat label="Ad spend" value={gbp(m.adSpend)} />
+          <Stat label="Ad spend" value={gbp(m.adSpend)} sub={
+            <Link href={hrefWith({ spend: editSpend ? null : "1" })} scroll={false}>{editSpend ? "Close" : "Add or edit"}</Link>
+          } />
           <Stat label="Cash collected" value={gbp(m.cash)} />
           <Stat label="Cash per close" value={gbp(m.cashPerClose)} />
           <Stat label="ROAS" value={m.roas == null ? "—" : `${m.roas.toFixed(1)}x`} />
         </div>
+        {editSpend && (
+          <div className="spendbox">
+            <h3 style={{ marginTop: 0 }}>Add ad spend</h3>
+            <p className="sub" style={{ marginTop: 0 }}>The total is spread evenly across the days you pick. Use the same campaign, ad set and ad names as your leads so the filters match.</p>
+            <AdSpendForm campaigns={campaignNames} defaults={{ from: day(from), to: day(to), campaign: direct ? "" : campaign, adset, ad }} />
+            <h3>Spend entered for these dates</h3>
+            {entries.size === 0 ? <p className="sub">Nothing entered yet.</p> : (
+              <div style={{ display: "grid", gap: 6 }}>
+                {[...entries.values()].sort((a, b) => b.to.localeCompare(a.to)).map((e) => (
+                  <div key={e.key} style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }} className="sub">
+                    <span><b>{gbp(e.total)}</b> · {e.label} · {fDate(e.from)}{e.to !== e.from ? ` to ${fDate(e.to)}` : ""}</span>
+                    <DeleteSpendButton adKey={e.key} from={e.from} to={e.to} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <div className="hr" />
         <div className="row r5" style={{ "--n": 5 } as React.CSSProperties}>
           <Stat label="Leads" value={N} sub="—" />

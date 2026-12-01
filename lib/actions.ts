@@ -335,7 +335,6 @@ export async function addAdSpend(_: ActionResult | null, fd: FormData): Promise<
   }));
   const { error } = await supabaseAdmin().from("ad_spend").upsert(rows, { onConflict: "date,ad_id" });
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/integrations");
   revalidatePath("/dashboard");
   return { ok: true, message: `Saved £${amount.toFixed(2)} for ${campaign}${days > 1 ? ` across ${days} days` : ""}` };
 }
@@ -344,7 +343,6 @@ export async function deleteAdSpend(adKey: string, from: string, to: string): Pr
   await requireUser();
   const { error } = await supabaseAdmin().from("ad_spend").delete().eq("ad_id", adKey).gte("date", from).lte("date", to);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/integrations");
   revalidatePath("/dashboard");
   return { ok: true, message: "Deleted" };
 }

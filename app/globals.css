@@ -190,3 +190,6 @@ audio{width:100%;margin-top:8px;height:36px}
 .callbar .mute{background:#e5e5e5;border:0;border-radius:10px;padding:8px 12px}
 .dial-state{font-size:12px;color:var(--dim);padding:0 8px}
 @media(max-width:600px){.form .two-col{grid-template-columns:1fr}}
+.spendbox{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.spendbox h3{margin:16px 0 8px}
+.kpis .sub a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}

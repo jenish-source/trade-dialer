@@ -4,10 +4,10 @@ A CRM for trades businesses that brings in leads from Meta lead ads (through Mak
 
 | Page | What it does |
 | --- | --- |
-| Dashboard | Ad spend, cash, ROAS, the lead → pickup → booking → show → close funnel, response speed, dial attempts, booking follow-ups, appointment outcomes, cancellation recovery and closing, filtered by date range (start and end time), campaign, ad set and ad |
+| Dashboard | Ad spend (entered right on the tile), cash, ROAS, the lead → pickup → booking → show → close funnel, response speed, dial attempts, booking follow-ups, appointment outcomes, cancellation recovery and closing, filtered by date range (start and end time), campaign, ad set and ad |
 | Leads | Lead list with tabs, filters, search, sorting and bulk stage moves; full lead profile with calls, recordings, SMS, notes, appointments, deal and activity history; CSV import and manual entry |
 | Pipeline | Drag-and-drop board and list view across New Leads, Follow-Up, Booked, Showed, Won, Lost and Unqualified, with job values |
-| Integrations | The lead webhook, Twilio, and manual ad spend entry |
+| Integrations | The lead webhook and Twilio |
 | Settings | Company details, pickup and recovery rules, pipeline stage names and colours, your account, and the team |
 
 **Stack:** Next.js 15 (App Router) for the pages and API, Supabase for the database and logins, and Twilio Voice and Messaging. Leads from Meta arrive through a webhook.
@@ -53,7 +53,7 @@ Any other source (a website form, Zapier) can post the same JSON. Without `"sour
 
 ### 5. Ad spend
 
-Enter ad spend on the Integrations page: a date range, the campaign (plus ad set and ad if you want that detail) and the amount. The total is spread evenly over the days. Use the same names as your leads so the dashboard filters line up.
+On the Dashboard, click **Add or edit** under Ad spend and enter a date range, the campaign (plus ad set and ad if you want that detail) and the amount. The total is spread evenly over the days. Use the same names as your leads so the dashboard filters line up.
 
 ## How the dashboard counts things
 
