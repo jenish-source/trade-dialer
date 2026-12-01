@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/api/twilio", "/api/webhooks", "/api/cron"];
+const PUBLIC = ["/login", "/api/twilio", "/api/webhooks"];
 
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;

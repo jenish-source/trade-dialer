@@ -1,35 +1,5 @@
-import crypto from "node:crypto";
-
-const graph = (path: string) => `https://graph.facebook.com/${process.env.META_GRAPH_VERSION ?? "v23.0"}/${path}`;
-
-export function verifyMetaSignature(raw: string, header: string | null) {
-  const secret = process.env.META_APP_SECRET;
-  if (!secret || !header?.startsWith("sha256=")) return false;
-  const expected = crypto.createHmac("sha256", secret).update(raw).digest("hex");
-  const a = Buffer.from(header.slice(7), "hex");
-  const b = Buffer.from(expected, "hex");
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
+// Turns Meta lead-form fields (field_data) into contact details and question answers.
 type FieldData = { name: string; values: string[] }[];
-export type MetaLead = {
-  id: string;
-  created_time: string;
-  field_data: FieldData;
-  ad_id?: string; ad_name?: string;
-  adset_id?: string; adset_name?: string;
-  campaign_id?: string; campaign_name?: string;
-};
-
-export async function fetchMetaLead(leadgenId: string): Promise<MetaLead> {
-  const fields = "created_time,field_data,ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name";
-  const res = await fetch(graph(`${leadgenId}?fields=${fields}`), {
-    headers: { Authorization: `Bearer ${process.env.META_ACCESS_TOKEN}` },
-  });
-  if (!res.ok) throw new Error(`Meta lead fetch failed: ${res.status} ${await res.text()}`);
-  return res.json();
-}
-
 const STANDARD: Record<string, string> = {
   full_name: "full_name", first_name: "first_name", last_name: "last_name",
   phone_number: "phone", phone: "phone", email: "email",
@@ -54,32 +24,3 @@ export function mapMetaFields(fields: FieldData) {
   return { first_name: out.first_name ?? "", last_name: out.last_name ?? "", phone: out.phone, email: out.email, postcode: out.postcode, answers };
 }
 
-export type SpendRow = {
-  date_start: string;
-  campaign_id: string; campaign_name: string;
-  adset_id: string; adset_name: string;
-  ad_id: string; ad_name: string;
-  spend: string; impressions?: string; clicks?: string;
-};
-
-/** Daily ad-level spend for a date range (YYYY-MM-DD), following pagination. */
-export async function fetchAdSpend(since: string, until: string): Promise<SpendRow[]> {
-  const account = process.env.META_AD_ACCOUNT_ID!;
-  const params = new URLSearchParams({
-    level: "ad",
-    time_increment: "1",
-    fields: "campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,spend,impressions,clicks",
-    time_range: JSON.stringify({ since, until }),
-    limit: "500",
-  });
-  let url: string | null = graph(`${account.startsWith("act_") ? account : "act_" + account}/insights?${params}`);
-  const rows: SpendRow[] = [];
-  while (url) {
-    const res: Response = await fetch(url, { headers: { Authorization: `Bearer ${process.env.META_ACCESS_TOKEN}` } });
-    if (!res.ok) throw new Error(`Meta insights failed: ${res.status} ${await res.text()}`);
-    const body: { data: SpendRow[]; paging?: { next?: string } } = await res.json();
-    rows.push(...body.data);
-    url = body.paging?.next ?? null;
-  }
-  return rows;
-}

@@ -28,7 +28,6 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
   const now = Date.now();
   const to = sp.to && !Number.isNaN(Date.parse(sp.to)) ? Date.parse(sp.to) : now;
   const from = sp.from && !Number.isNaN(Date.parse(sp.from)) ? Date.parse(sp.from) : now - 30 * DAY;
-  const preset = sp.preset ?? (sp.from ? "custom" : "30");
   const { campaign = "", adset = "", ad = "" } = sp;
   const direct = campaign === "__direct";
 
@@ -91,7 +90,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
     <>
       <div className="pageh"><h1>Dashboard</h1></div>
       <Suspense>
-        <DashboardFilters from={new Date(from).toISOString()} to={new Date(to).toISOString()} preset={preset} options={[...optionMap.values()]} />
+        <DashboardFilters from={new Date(from).toISOString()} to={new Date(to).toISOString()} options={[...optionMap.values()]} />
       </Suspense>
 
       <section className="card"><h2>Performance overview</h2>
