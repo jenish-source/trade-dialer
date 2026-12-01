@@ -19,7 +19,7 @@ You'll need accounts with Supabase, Twilio, Meta for Developers, and a host for 
 ### 1. Supabase
 
 1. Create a project at supabase.com (pick the London region).
-2. Open **SQL Editor**, paste in `supabase/migrations/0001_init.sql` and run it. This creates the tables, security rules and default settings.
+2. Open **SQL Editor** and run `supabase/migrations/0001_init.sql`, then `supabase/migrations/0002_grants.sql`. This creates the tables, security rules, access grants and default settings.
 3. In **Project settings → API**, copy the Project URL, the `anon` key and the `service_role` key.
 4. In **Authentication → URL configuration**, set the Site URL to your app's address.
 
