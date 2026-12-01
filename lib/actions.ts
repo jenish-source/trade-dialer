@@ -6,6 +6,7 @@ import { z } from "zod";
 import { requireUser, supabaseAdmin } from "./supabase/server";
 import { advanceStage, changeStage } from "./data";
 import { syncAdSpend } from "./spend";
+import { subscribePagesToLeadgen } from "./meta";
 import { toE164 } from "./phone";
 import { STAGES, type Stage } from "./types";
 import { twilioClient } from "./twilio";
@@ -311,6 +312,19 @@ export async function syncSpendNow(): Promise<ActionResult> {
   const r = await syncAdSpend(supabaseAdmin(), 30);
   revalidatePath("/integrations");
   return r.ok ? { ok: true, message: `Synced ${r.rows} rows of ad spend` } : { ok: false, error: r.error };
+}
+
+export async function connectMetaPages(): Promise<ActionResult> {
+  await requireUser();
+  try {
+    const pages = await subscribePagesToLeadgen();
+    const done = pages.filter((p) => p.ok).map((p) => p.name);
+    const failed = pages.filter((p) => !p.ok).map((p) => `${p.name}: ${p.error}`);
+    if (!done.length) return { ok: false, error: `No Page connected. ${failed.join("; ")}` };
+    return { ok: true, message: `Leads from ${done.join(", ")} will now come into Trade Dialer.${failed.length ? ` Not connected: ${failed.join("; ")}` : ""}` };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 export async function signOut() {

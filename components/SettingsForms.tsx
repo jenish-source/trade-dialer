@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useTransition, useState } from "react";
-import { saveAccount, saveCompany, savePipeline, syncSpendNow, type ActionResult } from "@/lib/actions";
+import { saveAccount, saveCompany, savePipeline, syncSpendNow, connectMetaPages, type ActionResult } from "@/lib/actions";
 import type { Settings, StageConfig } from "@/lib/types";
 
 const Msg = ({ s }: { s: ActionResult | null }) => (s?.error ? <p className="err">{s.error}</p> : s?.message ? <p className="ok">{s.message}</p> : null);
@@ -69,6 +69,19 @@ export function SyncSpendButton({ disabled }: { disabled: boolean }) {
     <div>
       <button className="btn" disabled={disabled || pending} onClick={() => start(async () => setRes(await syncSpendNow()))}>
         {pending ? "Syncing…" : "Sync last 30 days of ad spend"}
+      </button>
+      <Msg s={res} />
+    </div>
+  );
+}
+
+export function ConnectPagesButton({ disabled }: { disabled: boolean }) {
+  const [pending, start] = useTransition();
+  const [res, setRes] = useState<ActionResult | null>(null);
+  return (
+    <div>
+      <button className="btn" disabled={disabled || pending} onClick={() => start(async () => setRes(await connectMetaPages()))}>
+        {pending ? "Connecting…" : "Connect Facebook Page for leads"}
       </button>
       <Msg s={res} />
     </div>

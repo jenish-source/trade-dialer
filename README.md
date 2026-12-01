@@ -42,7 +42,7 @@ Every call is recorded. Under UK law you need to tell people, for example in you
 1. At developers.facebook.com, create a **Business** app and add the **Webhooks** product.
 2. Subscribe the **Page** object to the `leadgen` field with the callback URL `https://YOUR-APP/api/webhooks/meta` and a verify token you choose (`META_VERIFY_TOKEN`). The app secret goes into `META_APP_SECRET`.
 3. In Business Settings, create a **system user** with access to your Page and ad account. Generate a token with `leads_retrieval`, `pages_show_list`, `pages_manage_metadata`, `pages_read_engagement` and `ads_read`, and put it in `META_ACCESS_TOKEN`.
-4. Subscribe your Page to the app (Graph API: `POST /{page-id}/subscribed_apps?subscribed_fields=leadgen`). Then check it with Meta's Lead Ads Testing Tool.
+4. After deploying, press **Connect Facebook Page for leads** on the Integrations page. It subscribes every Page the system user manages to the `leadgen` webhook. Then check it with Meta's Lead Ads Testing Tool.
 5. Set `META_AD_ACCOUNT_ID` (looks like `act_1234567890`). On the Integrations page, press **Sync** to pull the last 30 days of spend.
 6. Keep spend up to date by calling `GET https://YOUR-APP/api/cron/meta-spend` every hour with the header `Authorization: Bearer CRON_SECRET`, for example from cron-job.org or your host's scheduler.
 

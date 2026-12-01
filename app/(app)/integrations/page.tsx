@@ -1,7 +1,7 @@
 import { supabaseServer } from "@/lib/supabase/server";
 import { appUrl, envStatus } from "@/lib/env";
 import { fDate, fTime } from "@/lib/format";
-import { SyncSpendButton } from "@/components/SettingsForms";
+import { ConnectPagesButton, SyncSpendButton } from "@/components/SettingsForms";
 
 function EnvList({ group }: { group: Parameters<typeof envStatus>[0] }) {
   return (
@@ -37,7 +37,11 @@ export default async function Integrations() {
           <EnvList group="meta" />
           <p className="sub">Last Meta lead: {stamp(last("meta"))} · Last spend sync: {stamp(by.meta?.last_synced_at)}</p>
           {by.meta?.last_error && <p className="err">Last error: {by.meta.last_error}</p>}
-          <SyncSpendButton disabled={!ready("meta")} />
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <ConnectPagesButton disabled={!process.env.META_ACCESS_TOKEN} />
+            <SyncSpendButton disabled={!ready("meta")} />
+          </div>
+          <p className="sub">Connect Facebook Page tells Meta to send new leads from every Page the access token manages. Press it once after setting up, and again if you add a Page.</p>
         </section>
 
         <section className="card">

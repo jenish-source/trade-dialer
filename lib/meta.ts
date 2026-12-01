@@ -83,3 +83,29 @@ export async function fetchAdSpend(since: string, until: string): Promise<SpendR
   }
   return rows;
 }
+
+type PageResult = { id: string; name: string; ok: boolean; error?: string };
+
+/**
+ * Subscribe every Page the system user can manage to this app's leadgen webhook.
+ * Uses META_ACCESS_TOKEN to list the Pages and their Page tokens, so nobody has to use the Graph API Explorer.
+ */
+export async function subscribePagesToLeadgen(): Promise<PageResult[]> {
+  const res = await fetch(graph("me/accounts?fields=id,name,access_token&limit=100"), {
+    headers: { Authorization: `Bearer ${process.env.META_ACCESS_TOKEN}` },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body?.error?.message ?? `Meta returned ${res.status}`);
+  const pages = (body.data ?? []) as { id: string; name: string; access_token?: string }[];
+  if (!pages.length) throw new Error("The access token can't see any Facebook Pages. In Business Settings, assign your Page to the system user with Full control.");
+  return Promise.all(pages.map(async (p): Promise<PageResult> => {
+    if (!p.access_token) return { id: p.id, name: p.name, ok: false, error: "no Page token (give the system user Full control of this Page)" };
+    const r = await fetch(graph(`${p.id}/subscribed_apps`), {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ subscribed_fields: "leadgen", access_token: p.access_token }),
+    });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && j.success ? { id: p.id, name: p.name, ok: true } : { id: p.id, name: p.name, ok: false, error: j?.error?.message ?? `Meta returned ${r.status}` };
+  }));
+}
